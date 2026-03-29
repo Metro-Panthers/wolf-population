@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wolf Population Dynamics — Logistic Growth Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0e;
+    --surface: #111518;
+    --surface2: #181d22;
+    --border: #232c35;
+    --accent: #e8a44a;
+    --accent2: #5ab4e8;
+    --accent3: #e85a5a;
+    --accent4: #5ae88a;
+    --text: #d4dce6;
+    --text-dim: #6b7d8c;
+    --text-bright: #f0f6ff;
+    --wolf: #e8a44a;
+    --prey: #5ae88a;
+    --disease: #e85a5a;
+    --human: #b05ae8;
+    --famine: #e8d45a;
+    --competition: #5ab4e8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* BG texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 10% 10%, rgba(232,164,74,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 90% 90%, rgba(90,180,232,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    padding: 40px 0 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .title-block {}
+
+  .sim-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(42px, 6vw, 80px);
+    line-height: 0.9;
+    color: var(--text-bright);
+    letter-spacing: 2px;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--text-dim);
+    font-style: italic;
+    max-width: 480px;
+    line-height: 1.6;
+  }
+
+  .organism-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 14px 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .wolf-icon { font-size: 36px; }
+
+  .organism-badge strong {
+    display: block;
+    font-size: 15px;
+    color: var(--text-bright);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600;
+  }
+
+  /* MAIN LAYOUT */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* PANEL */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .panel-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-header .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* CONTROLS */
+  .control-section {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .control-section:last-child { border-bottom: none; }
+
+  .control-section-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .control-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .slider-group {
+    margin-bottom: 14px;
+  }
+
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .slider-label .val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 0;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border-radius: 0;
+    cursor: pointer;
+    border: 2px solid var(--bg);
+    transition: transform 0.15s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+  }
+
+  input[type=range].disease-range::-webkit-slider-thumb { background: var(--disease); }
+  input[type=range].human-range::-webkit-slider-thumb { background: var(--human); }
+  input[type=range].famine-range::-webkit-slider-thumb { background: var(--famine); }
+  input[type=range].competition-range::-webkit-slider-thumb { background: var(--competition); }
+
+  /* EVENT BUTTONS */
+  .event-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .event-btn {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: 0.5px;
+  }
+
+  .event-btn:hover {
+    background: var(--surface);
+    border-color: currentColor;
+    transform: translateX(3px);
+  }
+
+  .event-btn.disease { color: var(--disease); }
+  .event-btn.famine { color: var(--famine); }
+  .event-btn.hunting { color: var(--human); }
+  .event-btn.conservation { color: var(--accent4); }
+  .event-btn.invasion { color: var(--competition); }
+
+  /* SIM CONTROLS */
+  .sim-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ctrl-btn {
+    flex: 1;
+    min-width: 80px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+
+  .ctrl-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .ctrl-btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .ctrl-btn.primary:hover { background: #f0bc70; }
+  .ctrl-btn.danger { border-color: var(--disease); color: var(--disease); }
+  .ctrl-btn.danger:hover { background: var(--disease); color: var(--bg); }
+
+  /* RIGHT SIDE */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  @media (max-width: 700px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .stat-card {
+    background: var(--surface);
+    padding: 16px 18px;
+  }
+
+  .stat-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 38px;
+    line-height: 1;
+    letter-spacing: 1px;
+  }
+
+  .stat-unit {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  .stat-card.wolves .stat-value { color: var(--wolf); }
+  .stat-card.prey .stat-value { color: var(--prey); }
+  .stat-card.year .stat-value { color: var(--accent2); }
+  .stat-card.phase .stat-value { font-size: 18px; font-family: 'IBM Plex Sans', sans-serif; font-weight: 600; color: var(--text-bright); margin-top: 8px; }
+
+  /* CHART AREA */
+  .chart-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  #mainChart {
+    display: block;
+    width: 100%;
+  }
+
+  /* EVENT LOG */
+  .event-log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    max-height: 160px;
+    overflow-y: auto;
+  }
+
+  .event-log::-webkit-scrollbar { width: 4px; }
+  .event-log::-webkit-scrollbar-track { background: var(--surface); }
+  .event-log::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .log-entry {
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-entry:last-child { border-bottom: none; }
+  .log-time { color: var(--text-dim); min-width: 60px; }
+  .log-entry.disease-log .log-msg { color: var(--disease); }
+  .log-entry.famine-log .log-msg { color: var(--famine); }
+  .log-entry.human-log .log-msg { color: var(--human); }
+  .log-entry.good-log .log-msg { color: var(--accent4); }
+  .log-entry.competition-log .log-msg { color: var(--competition); }
+  .log-entry.info-log .log-msg { color: var(--text-dim); }
+
+  /* SCIENCE CALLOUT */
+  .science-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    padding: 16px 20px;
+  }
+
+  .science-box h3 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 10px;
+  }
+
+  .science-box p {
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text-dim);
+  }
+
+  .science-box .formula {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    background: var(--bg);
+    padding: 8px 14px;
+    margin: 10px 0;
+    border-left: 2px solid var(--accent);
+    display: block;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  .legend-line {
+    width: 24px;
+    height: 3px;
+    border-radius: 0;
+  }
+
+  /* ACTIVE EVENT INDICATOR */
+  .active-events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 18px;
+    min-height: 42px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+
+  .active-event-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    padding: 3px 10px;
+    border: 1px solid;
+    letter-spacing: 1px;
+    animation: tagPulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes tagPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .active-event-tag.disease { color: var(--disease); border-color: var(--disease); }
+  .active-event-tag.famine { color: var(--famine); border-color: var(--famine); }
+  .active-event-tag.hunting { color: var(--human); border-color: var(--human); }
+  .active-event-tag.conservation { color: var(--accent4); border-color: var(--accent4); }
+  .active-event-tag.invasion { color: var(--competition); border-color: var(--competition); }
+
+  .no-events {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  /* SPEED CONTROL */
+  .speed-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .speed-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .speed-btns { display: flex; gap: 4px; }
+
+  .speed-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .speed-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  footer {
+    margin-top: 40px;
+    padding: 24px 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  .links {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .links a {
+    color: var(--accent2);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .links a:hover { color: var(--text-bright); }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="header-inner">
+      <div class="title-block">
+        <div class="sim-label">● Population Biology — Logistic Growth Model</div>
+        <h1>WOLF<br><span>DYNAMICS</span></h1>
+        <p class="subtitle">An interactive simulation of <em>Canis lupus</em> population growth constrained by carrying capacity, competition, disease, famine, and human activity.</p>
+      </div>
+      <div class="organism-badge">
+        <div class="wolf-icon">🐺</div>
+        <div>
+          <strong>Gray Wolf</strong>
+          Canis lupus<br>
+          Trophic Level: Apex Predator<br>
+          Biome: Boreal Forest / Tundra
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+
+    <!-- LEFT: CONTROLS -->
+    <div class="left-col">
+      <div class="panel">
+        <div class="panel-header"><div class="dot"></div> Simulation Controls</div>
+
+        <div class="sim-controls">
+          <button class="ctrl-btn primary" id="playPauseBtn" onclick="togglePlay()">▶ RUN</button>
+          <button class="ctrl-btn" onclick="stepForward()">STEP +1</button>
+          <button class="ctrl-btn danger" onclick="resetSim()">RESET</button>
+        </div>
+
+        <div class="speed-row">
+          <span class="speed-label">SPEED:</span>
+          <div class="speed-btns">
+            <button class="speed-btn" onclick="setSpeed(800)">0.5×</button>
+            <button class="speed-btn active" id="s1x" onclick="setSpeed(400)">1×</button>
+            <button class="speed-btn" onclick="setSpeed(150)">3×</button>
+            <button class="speed-btn" onclick="setSpeed(40)">10×</button>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="control-section-title" style="color:var(--wolf)">Base Parameters</div>
+
+          <div class="slider-group">
+            <div class="slider-label">Initial Population <span class="val" id="initPopVal">50</span></div>
+            <input type="range" id="initPop" min="5" max="200" value="50" oninput="updateLabel('initPop','initPopVal'); resetSim()">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Carrying Capacity (K) <span class="val" id="kVal">400</span></div>
+            <input type="range" id="kSlider" min="100" max="1000" value="400" step="10" oninput="updateLabel('kSlider','kVal'); updateModel()">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Growth Rate (r) <span class="val" id="rVal">0.30</span></div>
+            <input type="range" id="rSlider" min="0.05" max="0.80" value="0.30" step="0.01" oninput="updateLabel('rSlider','rVal',2); updateModel()">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Prey Availability <span class="val" id="preyVal">70</span>%</div>
+            <input type="range" id="preySlider" min="10" max="100" value="70" oninput="updateLabel('preySlider','preyVal')">
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="control-section-title" style="color:var(--disease)">Disease Pressure</div>
+          <div class="slider-group">
+            <div class="slider-label">Disease Mortality Rate <span class="val" id="diseaseVal">0.05</span></div>
+            <input type="range" class="disease-range" id="diseaseSlider" min="0" max="0.60" value="0.05" step="0.01" oninput="updateLabel('diseaseSlider','diseaseVal',2)">
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="control-section-title" style="color:var(--competition)">Competition</div>
+          <div class="slider-group">
+            <div class="slider-label">Interspecific Competition <span class="val" id="compVal">0.10</span></div>
+            <input type="range" class="competition-range" id="compSlider" min="0" max="0.50" value="0.10" step="0.01" oninput="updateLabel('compSlider','compVal',2)">
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="control-section-title" style="color:var(--human)">Human Impact</div>
+          <div class="slider-group">
+            <div class="slider-label">Hunting Pressure <span class="val" id="huntVal">0.03</span></div>
+            <input type="range" class="human-range" id="huntSlider" min="0" max="0.40" value="0.03" step="0.01" oninput="updateLabel('huntSlider','huntVal',2)">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Habitat Loss <span class="val" id="habitatVal">0.05</span></div>
+            <input type="range" class="human-range" id="habitatSlider" min="0" max="0.50" value="0.05" step="0.01" oninput="updateLabel('habitatSlider','habitatVal',2)">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Conservation Effort <span class="val" id="conserveVal">0.00</span></div>
+            <input type="range" id="conserveSlider" min="0" max="0.30" value="0.00" step="0.01" oninput="updateLabel('conserveSlider','conserveVal',2)" style="">
+            <input type="range" class="" id="conserveSlider2" min="0" max="0.30" value="0.00" step="0.01" oninput="updateLabel('conserveSlider2','conserveVal',2)" style="display:none">
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="control-section-title">Trigger Events</div>
+          <div class="event-buttons">
+            <button class="event-btn disease" onclick="triggerEvent('disease')">
+              🦠 <span>Canine Parvovirus Outbreak</span>
+            </button>
+            <button class="event-btn famine" onclick="triggerEvent('famine')">
+              ❄️ <span>Prey Crash / Winter Famine</span>
+            </button>
+            <button class="event-btn hunting" onclick="triggerEvent('hunting')">
+              🔫 <span>Illegal Poaching Wave</span>
+            </button>
+            <button class="event-btn conservation" onclick="triggerEvent('conservation')">
+              🌿 <span>Reintroduction Program</span>
+            </button>
+            <button class="event-btn invasion" onclick="triggerEvent('invasion')">
+              🐻 <span>Bear Population Surge</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CHARTS + STATS -->
+    <div class="right-col">
+
+      <!-- STATS -->
+      <div class="stats-row">
+        <div class="stat-card wolves">
+          <div class="stat-label">Wolf Population</div>
+          <div class="stat-value" id="statPop">50</div>
+          <div class="stat-unit">individuals</div>
+        </div>
+        <div class="stat-card prey">
+          <div class="stat-label">Prey Index</div>
+          <div class="stat-value" id="statPrey">70</div>
+          <div class="stat-unit">% of baseline</div>
+        </div>
+        <div class="stat-card year">
+          <div class="stat-label">Simulation Year</div>
+          <div class="stat-value" id="statYear">0</div>
+          <div class="stat-unit">years elapsed</div>
+        </div>
+        <div class="stat-card phase">
+          <div class="stat-label">Growth Phase</div>
+          <div class="stat-value" id="statPhase">Lag Phase</div>
+          <div class="stat-unit" id="statK">K = 400</div>
+        </div>
+      </div>
+
+      <!-- ACTIVE EVENTS -->
+      <div class="panel" style="padding:0">
+        <div class="panel-header" style="border-bottom:none"><div class="dot" style="background:var(--accent3)"></div>Active Events</div>
+        <div class="active-events" id="activeEventsRow">
+          <span class="no-events">No active events — use trigger buttons to inject disturbances</span>
+        </div>
+      </div>
+
+      <!-- CHART -->
+      <div class="chart-panel">
+        <div class="panel-header"><div class="dot"></div> Population Over Time</div>
+        <canvas id="mainChart" height="300"></canvas>
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-line" style="background:var(--wolf)"></div>
+            WOLF POPULATION
+          </div>
+          <div class="legend-item">
+            <div class="legend-line" style="background:var(--prey)"></div>
+            PREY INDEX
+          </div>
+          <div class="legend-item">
+            <div class="legend-line" style="background:var(--border); border-top: 2px dashed var(--accent2)"></div>
+            CARRYING CAPACITY (K)
+          </div>
+        </div>
+      </div>
+
+      <!-- EVENT LOG -->
+      <div class="event-log">
+        <div class="panel-header" style="border-bottom:1px solid var(--border); padding:10px 18px"><div class="dot" style="background:var(--accent2)"></div>Event Log</div>
+        <div id="eventLog"></div>
+      </div>
+
+      <!-- SCIENCE BOX -->
+      <div class="science-box">
+        <h3>📐 The Math Behind the Simulation</h3>
+        <p>This simulation uses the <strong style="color:var(--text-bright)">logistic growth model</strong> with added pressure terms for each ecological stressor:</p>
+        <code class="formula">dN/dt = rN(1 - N/K) − D·N − H·N − C·N − F(t)</code>
+        <p>Where <strong>N</strong> = population, <strong>r</strong> = intrinsic growth rate, <strong>K</strong> = carrying capacity, <strong>D</strong> = disease mortality, <strong>H</strong> = hunting pressure, <strong>C</strong> = competition coefficient, and <strong>F(t)</strong> = famine event term. Conservation effort positively modifies <strong>K</strong> and offsets mortality.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    <div>© Wolf Population Dynamics Simulation — Biology Classroom Resource</div>
+    <div class="links">
+      <a href="https://wolf.org/wolf-info/wild-wolves/wolves-and-their-prey/" target="_blank">Wolf.org — Predator-Prey</a>
+      <a href="https://www.nwf.org/Educational-Resources/Wildlife-Guide/Mammals/Gray-Wolf" target="_blank">NWF — Gray Wolf Guide</a>
+      <a href="https://www.yellowstonepark.com/things-to-do/wildlife/wolf-reintroduction-changes-ecosystem/" target="_blank">Yellowstone Wolf Reintroduction</a>
+      <a href="https://www.khanacademy.org/science/ap-biology/ecology-ap/population-ecology-ap/a/exponential-logistic-growth" target="_blank">Khan Academy — Logistic Growth</a>
+      <a href="https://www.nps.gov/yell/learn/nature/wolves.htm" target="_blank">NPS — Yellowstone Wolves</a>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+// ============================================================
+//  SIMULATION STATE
+// ============================================================
+let simData = [];
+let preyData = [];
+let labels = [];
+let year = 0;
+let population = 50;
+let preyIndex = 70;
+let running = false;
+let interval = null;
+let speed = 400;
+let activeEvents = {};
+let eventTimers = {};
+
+// ============================================================
+//  CHART SETUP
+// ============================================================
+const canvas = document.getElementById('mainChart');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 300 * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = '300px';
+  ctx.scale(dpr, dpr);
+  drawChart();
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+function drawChart() {
+  const W = canvas.width / (window.devicePixelRatio || 1);
+  const H = 300;
+  const pad = { top: 20, right: 20, bottom: 40, left: 52 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const K = parseInt(document.getElementById('kSlider').value);
+  const maxY = Math.max(K * 1.2, ...simData, 120);
+
+  // Grid
+  ctx.strokeStyle = '#1a2230';
+  ctx.lineWidth = 1;
+  const gridLines = 5;
+  for (let i = 0; i <= gridLines; i++) {
+    const y = pad.top + (plotH / gridLines) * i;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(pad.left + plotW, y);
+    ctx.stroke();
+    const val = Math.round(maxY - (maxY / gridLines) * i);
+    ctx.fillStyle = '#4a5a6a';
+    ctx.font = '10px IBM Plex Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(val, pad.left - 6, y + 4);
+  }
+
+  // X-axis labels
+  const xStep = Math.max(1, Math.floor(labels.length / 8));
+  for (let i = 0; i < labels.length; i += xStep) {
+    const x = pad.left + (i / Math.max(labels.length - 1, 1)) * plotW;
+    ctx.fillStyle = '#4a5a6a';
+    ctx.font = '10px IBM Plex Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Y' + labels[i], x, H - pad.bottom + 16);
+  }
+
+  // Axes
+  ctx.strokeStyle = '#232c35';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.left, pad.top);
+  ctx.lineTo(pad.left, pad.top + plotH);
+  ctx.lineTo(pad.left + plotW, pad.top + plotH);
+  ctx.stroke();
+
+  // K line
+  if (K > 0) {
+    const ky = pad.top + plotH - (K / maxY) * plotH;
+    ctx.strokeStyle = '#5ab4e8';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, ky);
+    ctx.lineTo(pad.left + plotW, ky);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#5ab4e8';
+    ctx.font = '9px IBM Plex Mono, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('K=' + K, pad.left + plotW - 60, ky - 4);
+  }
+
+  // Prey line
+  if (preyData.length > 1) {
+    ctx.strokeStyle = '#5ae88a';
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    preyData.forEach((v, i) => {
+      const x = pad.left + (i / Math.max(preyData.length - 1, 1)) * plotW;
+      const y = pad.top + plotH - ((v / 100) * K / maxY) * plotH;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Wolf fill
+  if (simData.length > 1) {
+    ctx.beginPath();
+    simData.forEach((v, i) => {
+      const x = pad.left + (i / Math.max(simData.length - 1, 1)) * plotW;
+      const y = pad.top + plotH - (Math.max(0,v) / maxY) * plotH;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    const lastX = pad.left + plotW;
+    const baseY = pad.top + plotH;
+    ctx.lineTo(lastX, baseY);
+    ctx.lineTo(pad.left, baseY);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+    grad.addColorStop(0, 'rgba(232,164,74,0.25)');
+    grad.addColorStop(1, 'rgba(232,164,74,0.02)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Wolf line
+    ctx.strokeStyle = '#e8a44a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    simData.forEach((v, i) => {
+      const x = pad.left + (i / Math.max(simData.length - 1, 1)) * plotW;
+      const y = pad.top + plotH - (Math.max(0,v) / maxY) * plotH;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  // Axis labels
+  ctx.save();
+  ctx.translate(14, pad.top + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#4a5a6a';
+  ctx.font = '10px IBM Plex Mono, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('POPULATION', 0, 0);
+  ctx.restore();
+
+  ctx.fillStyle = '#4a5a6a';
+  ctx.font = '10px IBM Plex Mono, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('YEARS', pad.left + plotW / 2, H - 4);
+}
+
+// ============================================================
+//  MODEL
+// ============================================================
+function getParams() {
+  return {
+    K: parseInt(document.getElementById('kSlider').value),
+    r: parseFloat(document.getElementById('rSlider').value),
+    prey: parseInt(document.getElementById('preySlider').value),
+    disease: parseFloat(document.getElementById('diseaseSlider').value),
+    comp: parseFloat(document.getElementById('compSlider').value),
+    hunt: parseFloat(document.getElementById('huntSlider').value),
+    habitat: parseFloat(document.getElementById('habitatSlider').value),
+    conserve: parseFloat(document.getElementById('conserveSlider').value),
+  };
+}
+
+function stepModel() {
+  const p = getParams();
+
+  // Active event modifiers
+  let diseaseMod = activeEvents.disease ? 0.25 : 0;
+  let famineMod = activeEvents.famine ? 0.40 : 0;
+  let huntMod = activeEvents.hunting ? 0.20 : 0;
+  let conserveMod = activeEvents.conservation ? 0.15 : 0;
+  let compMod = activeEvents.invasion ? 0.20 : 0;
+
+  const effectiveK = p.K * (1 + conserveMod) * (1 - p.habitat) * Math.max(0.1, p.prey / 100);
+
+  // Prey dynamics
+  let preyChange = (famineMod > 0 ? -8 : 1) + (activeEvents.conservation ? 3 : 0);
+  preyIndex = Math.min(100, Math.max(5, preyIndex + preyChange * (Math.random() * 0.4 - 0.1)));
+
+  // dN/dt
+  const logistic = p.r * population * (1 - population / effectiveK);
+  const diseaseKill = (p.disease + diseaseMod) * population;
+  const huntKill = (p.hunt + huntMod) * population;
+  const compKill = (p.comp + compMod) * population;
+  const famineKill = famineMod * population * 0.3;
+  const conserveBoost = conserveMod * 0.05 * population;
+
+  const delta = logistic - diseaseKill - huntKill - compKill - famineKill + conserveBoost;
+  population = Math.max(0, Math.min(effectiveK * 1.5, population + delta));
+
+  year++;
+  simData.push(Math.round(population));
+  preyData.push(Math.round(preyIndex));
+  labels.push(year);
+
+  // Keep last 150 data points
+  if (simData.length > 150) {
+    simData.shift();
+    preyData.shift();
+    labels.shift();
+  }
+
+  updateStats(effectiveK);
+  drawChart();
+
+  // Tick down event timers
+  Object.keys(eventTimers).forEach(key => {
+    eventTimers[key]--;
+    if (eventTimers[key] <= 0) {
+      delete activeEvents[key];
+      delete eventTimers[key];
+      updateActiveEventTags();
+      addLog('info-log', `⬛ ${eventLabel(key)} ended.`);
+    }
+  });
+
+  // Auto-events (random)
+  if (Math.random() < 0.008 && !activeEvents.disease) autoEvent();
+  if (population <= 0) {
+    addLog('danger-log', '💀 Population collapsed — extinction event!');
+    running = false;
+    clearInterval(interval);
+    document.getElementById('playPauseBtn').textContent = '▶ RUN';
+  }
+}
+
+function autoEvent() {
+  const events = ['disease', 'famine'];
+  const e = events[Math.floor(Math.random() * events.length)];
+  triggerEvent(e, true);
+}
+
+function updateStats(effectiveK) {
+  const p = getParams();
+  document.getElementById('statPop').textContent = Math.max(0, Math.round(population));
+  document.getElementById('statPrey').textContent = Math.round(preyIndex);
+  document.getElementById('statYear').textContent = year;
+  document.getElementById('statK').textContent = 'K = ' + Math.round(effectiveK);
+
+  let phase = '';
+  const ratio = population / effectiveK;
+  if (population <= 0) phase = '☠ Extinct';
+  else if (population < 10) phase = '⚠ Critical';
+  else if (ratio < 0.1) phase = 'Lag Phase';
+  else if (ratio < 0.4) phase = 'Exponential';
+  else if (ratio < 0.8) phase = 'Decelerating';
+  else if (ratio < 1.05) phase = 'At Equilibrium';
+  else phase = 'Overshoot';
+
+  document.getElementById('statPhase').textContent = phase;
+}
+
+function updateModel() { /* sliders update in real-time */ }
+
+function updateLabel(sliderId, labelId, decimals = 0) {
+  const v = document.getElementById(sliderId).value;
+  document.getElementById(labelId).textContent = decimals > 0 ? parseFloat(v).toFixed(decimals) : v;
+}
+
+// ============================================================
+//  EVENTS
+// ============================================================
+function triggerEvent(type, auto = false) {
+  const durations = { disease: 8, famine: 6, hunting: 10, conservation: 15, invasion: 12 };
+  activeEvents[type] = true;
+  eventTimers[type] = durations[type] || 8;
+  updateActiveEventTags();
+
+  const msgs = {
+    disease: '🦠 Canine Parvovirus outbreak! High mortality for ' + durations.disease + ' years.',
+    famine: '❄️ Prey crash! Severe food scarcity for ' + durations.famine + ' years.',
+    hunting: '🔫 Poaching wave detected. Elevated hunting pressure for ' + durations.hunting + ' years.',
+    conservation: '🌿 Reintroduction program launched! Boosting K and survival for ' + durations.conservation + ' years.',
+    invasion: '🐻 Bear population surge. Increased competition for ' + durations.invasion + ' years.',
+  };
+  const classes = {
+    disease: 'disease-log', famine: 'famine-log', hunting: 'human-log',
+    conservation: 'good-log', invasion: 'competition-log'
+  };
+  addLog(classes[type] || 'info-log', msgs[type] || 'Event triggered.');
+}
+
+function eventLabel(key) {
+  return { disease: 'Disease Outbreak', famine: 'Famine', hunting: 'Poaching Wave', conservation: 'Conservation Program', invasion: 'Bear Surge' }[key] || key;
+}
+
+function updateActiveEventTags() {
+  const row = document.getElementById('activeEventsRow');
+  const keys = Object.keys(activeEvents);
+  if (keys.length === 0) {
+    row.innerHTML = '<span class="no-events">No active events — use trigger buttons to inject disturbances</span>';
+  } else {
+    row.innerHTML = keys.map(k => `<div class="active-event-tag ${k}">${eventLabel(k)} (${eventTimers[k]}y)</div>`).join('');
+  }
+}
+
+// ============================================================
+//  LOG
+// ============================================================
+function addLog(cls, msg) {
+  const log = document.getElementById('eventLog');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry ' + cls;
+  entry.innerHTML = `<span class="log-time">Y${year}</span><span class="log-msg">${msg}</span>`;
+  log.insertBefore(entry, log.firstChild);
+  if (log.children.length > 50) log.removeChild(log.lastChild);
+}
+
+// ============================================================
+//  PLAYBACK
+// ============================================================
+function togglePlay() {
+  running = !running;
+  const btn = document.getElementById('playPauseBtn');
+  if (running) {
+    btn.textContent = '⏸ PAUSE';
+    btn.className = 'ctrl-btn';
+    interval = setInterval(stepModel, speed);
+    addLog('info-log', '▶ Simulation started.');
+  } else {
+    btn.textContent = '▶ RUN';
+    btn.className = 'ctrl-btn primary';
+    clearInterval(interval);
+  }
+}
+
+function stepForward() {
+  if (running) return;
+  stepModel();
+}
+
+function setSpeed(ms) {
+  speed = ms;
+  document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (running) {
+    clearInterval(interval);
+    interval = setInterval(stepModel, speed);
+  }
+}
+
+function resetSim() {
+  running = false;
+  clearInterval(interval);
+  const btn = document.getElementById('playPauseBtn');
+  btn.textContent = '▶ RUN';
+  btn.className = 'ctrl-btn primary';
+
+  population = parseInt(document.getElementById('initPop').value);
+  preyIndex = parseInt(document.getElementById('preySlider').value);
+  year = 0;
+  simData = [population];
+  preyData = [preyIndex];
+  labels = [0];
+  activeEvents = {};
+  eventTimers = {};
+  updateActiveEventTags();
+  document.getElementById('eventLog').innerHTML = '';
+
+  const p = getParams();
+  updateStats(p.K);
+  drawChart();
+  addLog('info-log', '↺ Simulation reset. Press RUN to begin.');
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+window.addEventListener('load', () => {
+  resizeCanvas();
+  resetSim();
+  addLog('info-log', '🐺 Wolf Population Dynamics simulation ready.');
+  addLog('info-log', 'Adjust sliders or trigger events, then press RUN.');
+});
+</script>
+</body>
+</html>
